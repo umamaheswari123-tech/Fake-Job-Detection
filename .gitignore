@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+data/*.csv
+models/*
+!models/.gitkeep
+logs/*
+!logs/.gitkeep
+*.db
+*.tmp
+.env
+.agents/
+.claude/
