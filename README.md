@@ -6,41 +6,43 @@ a **Flask REST API** and a **CLI**, with SQLite history and user feedback.
 
 ## Results (real data)
 
-Measured on a public GitHub copy of the EMSCAD / Kaggle *"Real / Fake Job Posting Prediction"* file: 17,880 postings,
-866 fraudulent. After removing duplicate postings: **16,066 rows, 4.47 % fraud**. Model: calibrated Linear SVM
-(TF-IDF 1-2 grams + engineered signals), F1-optimal threshold chosen on out-of-fold predictions.
+Dataset: the public EMSCAD / Kaggle *"Real / Fake Job Posting Prediction"* file: 17,880 postings, 866 fraudulent.
+After removing duplicate postings: **16,066 rows, 4.47 % fraud**. Model: calibrated Linear SVM
+(TF-IDF 1-2 grams + engineered signals), F1-optimal threshold (0.372) chosen on out-of-fold predictions.
 
 | Evaluation | Precision | Recall | F1 | PR-AUC |
 |---|---|---|---|---|
 | Random 80/20 hold-out (3,214 rows, 144 fraud) | 0.869 | 0.785 | 0.825 | 0.868 |
 | **Unseen-company hold-out** (whole companies held out) | 0.883 | 0.576 | 0.698 | 0.815 |
 
+Cross-validation F1 on the training set: Linear SVM 0.808, Logistic Regression 0.789, Naive Bayes 0.735.
+
 The unseen-company number is the stricter, more honest one: EMSCAD contains many near-duplicate postings from the
-same employers, so a random split lets a company's wording leak from train to test. These numbers come from my own
-training run (`train.bat`) and can differ slightly with other library versions.
+same employers, so a random split lets a company's wording leak from train to test. Results can differ slightly with
+library versions and dataset copies.
 
 ## Features
-- **Robust data loader** - encoding fallback, validation, de-duplication, class-count guard
-- **NLP preprocessing** - HTML / URL / e-mail / phone / money normalisation, stop-words, lemmatisation (works offline)
-- **Models** - Logistic Regression, Naive Bayes, calibrated Linear SVM (+ optional Random Forest), 5-fold stratified CV,
+- **Robust data loader**: encoding fallback, validation, de-duplication, class-count guard
+- **NLP preprocessing**: HTML / URL / e-mail / phone / money normalisation, stop-words, lemmatisation (works offline)
+- **Models**: Logistic Regression, Naive Bayes, calibrated Linear SVM (+ optional Random Forest), 5-fold stratified CV,
   optional grid-search (`--tune`), F1-optimal decision threshold
-- **Reports** - `report.md`, `metrics.json`, confusion matrix / PR / ROC plots, top features, error analysis (FP/FN),
+- **Reports**: `report.md`, `metrics.json`, confusion matrix / PR / ROC plots, top features, error analysis (FP/FN),
   bootstrap confidence intervals, unseen-company check
-- **Explainability** - red flags with evidence (fees, bank details, WhatsApp/Telegram, free e-mail, URL shorteners,
+- **Explainability**: red flags with evidence (fees, bank details, WhatsApp/Telegram, free e-mail, URL shorteners,
   crypto, unrealistic pay ...), highlighted phrases, top words, contact analysis, safety advice
-- **Reliability warnings** - too little text, non-English text, library-version mismatch
-- **REST API** - `/predict`, `/predict/batch`, `/feedback`, `/history`, `/stats`, `/health`, `/model/info`;
+- **Reliability warnings**: too little text, non-English text, library-version mismatch
+- **REST API**: `/predict`, `/predict/batch`, `/feedback`, `/history`, `/stats`, `/health`, `/model/info`;
   optional API key (`FJD_API_KEY`), size limits, JSON errors
-- **Streamlit app** - check a posting (with feedback buttons), batch CSV, history & analytics, model report, help
-- **Safety for your laptop** - single process by default, capped vocabulary, input limits, chunked batches, atomic file writes
-- **`doctor` command** - diagnoses Python / packages / NLTK data / dataset / model / write access
-- **Tests, Docker, CI** - 50 pytest tests; GitHub Actions on Ubuntu + Windows, Python 3.11 + 3.12
+- **Streamlit app**: check a posting (with feedback buttons), batch CSV, history & analytics, model report, help
+- **Safe on a laptop**: single process by default, capped vocabulary, input limits, chunked batches, atomic file writes
+- **`doctor` command**: diagnoses Python / packages / NLTK data / dataset / model / write access
+- **Tests, Docker, CI**: 50 pytest tests; GitHub Actions workflow (Ubuntu + Windows, Python 3.11 + 3.12)
 
 ## Quick start (Windows)
 1. Install **Python 3.11** (3.12 also works; very new Python versions may lack scikit-learn wheels).
 2. Double-click **`setup.bat`** (creates `.venv`, installs packages, downloads NLTK data, runs the doctor).
-3. Download `fake_job_postings.csv` from Kaggle ("Real / Fake Job Posting Prediction") into the **`data`** folder.
-4. Double-click **`train.bat`** (about 11 minutes on my laptop; the first run builds a feature cache, later runs are faster).
+3. Download `fake_job_postings.csv` (Kaggle: "Real / Fake Job Posting Prediction") into the **`data`** folder.
+4. Double-click **`train.bat`** (took about 11 minutes on my laptop; the first run builds a feature cache).
 5. Double-click **`app.bat`** (web app) and/or **`api.bat`** (REST API on port 8000).
 6. Something wrong? Double-click **`doctor.bat`**. Run the tests with **`test.bat`**.
 
@@ -87,10 +89,10 @@ tests/     pytest suite        examples/  API client + sample CSV        docs/  
 The trained model is small (about 1.3 MB). `models/` is git-ignored by default, so to deploy (e.g. Streamlit Community
 Cloud) commit the files explicitly: `git add -f models/model.joblib models/metrics.json models/report.md models/*.png models/*.csv`.
 A saved model only loads reliably with the same scikit-learn version, so pin your version
-(`pip show scikit-learn`) in `requirements.txt` before deploying. Docker: see the header of `Dockerfile`.
+(`pip show scikit-learn`) in `requirements.txt` before deploying.
 
-## Known limitations (read before quoting this project)
-- **Dataset style.** EMSCAD (2012-2014, English) contains mostly "missing profile / templated" fraud. In my check on the
+## Known limitations
+- **Dataset style.** EMSCAD (2012-2014, English) contains mostly "missing profile / templated" fraud. In a check on the
   real file only 3 of 718 fraudulent postings mention a fee and none mention WhatsApp or Telegram. The keyword rules
   (fees, WhatsApp, free e-mail ...) come from common real-world scam patterns and are **not validated on EMSCAD**; the
   ML model has seen few such examples. Treat the rules as an explanation / safety layer, not as measured accuracy.
@@ -98,5 +100,5 @@ A saved model only loads reliably with the same scikit-learn version, so pin you
   unseen-company number is lower than the random-split number.
 - Recall on unseen companies is about 0.58: roughly 4 in 10 fraudulent postings are missed at the chosen threshold.
 - English only. This is decision support: verify the employer yourself and never pay to get a job.
-- Setup and training have been run on Linux and on a Windows laptop. The GitHub Actions workflow (Ubuntu + Windows) is included and runs after the first push.
-
+- Verified on Linux and on a Windows laptop (setup, training, web app). The Docker image and the GitHub Actions
+  workflow are included but have not been verified by me.
