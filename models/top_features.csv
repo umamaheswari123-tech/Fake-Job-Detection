@@ -1,0 +1,51 @@
+﻿pushes_towards,feature,weight
+fake,text__link urltoken,1.5585922851312608
+fake,text__using link,1.5037839898991001
+fake,text__accion,1.4034741902422556
+fake,text__apply using,1.2702810682946069
+fake,text__offshore,1.0854377494163254
+fake,text__novation,1.0689737746220198
+fake,text__receptionist,1.0245289146083492
+fake,text__assistant,1.0051136937508642
+fake,text__link,0.9646494546171658
+fake,text__high school,0.9238728876025322
+fake,text__bottom line,0.9115355173327879
+fake,text__aptitude staffing,0.909940850925192
+fake,text__data entry,0.8975142013351594
+fake,text__service,0.895391478115308
+fake,text__wage,0.8825249363337239
+fake,text__clerk,0.8818032373002781
+fake,text__subsea,0.8745390888996472
+fake,text__earn,0.8681216580720457
+fake,text__administrative,0.8447994999342615
+fake,text__engineering,0.8365799056109954
+fake,text__full timejob,0.8279980142141788
+fake,text__money,0.8246421904166948
+fake,text__bottom,0.8223721880284544
+fake,text__unmatched,0.8147960709839897
+fake,text__timejob,0.8129624121620617
+legit,text__english,-0.8758321027893584
+legit,text__experience,-0.7802611567017531
+legit,num__log_words,-0.6937771866070297
+legit,text__web,-0.6329417071932618
+legit,text__based,-0.6189332087446049
+legit,text__client,-0.6177640912454815
+legit,text__commission,-0.6041229097275118
+legit,text__pm,-0.6012431017257526
+legit,text__growing,-0.5916874091355694
+legit,text__essential,-0.5878260125343908
+legit,text__custom,-0.5826936928304022
+legit,text__university,-0.5599336758354534
+legit,text__handling,-0.5595934013699512
+legit,text__recruitment,-0.5352067114212279
+legit,text__consultant,-0.5249071241422705
+legit,text__configuration,-0.5213088811374685
+legit,text__experienced,-0.5170703232826738
+legit,text__open,-0.5150692442094285
+legit,text__digital,-0.5088805241737008
+legit,text__marketing,-0.5004347249571491
+legit,text__implement,-0.49705789056701155
+legit,text__procurement,-0.4960504245374833
+legit,text__successful,-0.496013169598905
+legit,text__reliable,-0.49040428307834544
+legit,text__social,-0.48831296513282263

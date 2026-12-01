@@ -1,0 +1,97 @@
+{
+  "threshold": 0.3720881425698579,
+  "model_name": "Linear SVM (calibrated)",
+  "metrics": {
+    "threshold": 0.3721,
+    "accuracy": 0.9851,
+    "precision": 0.8692,
+    "recall": 0.7847,
+    "f1": 0.8248,
+    "roc_auc": 0.9783,
+    "pr_auc": 0.868,
+    "confusion_matrix": {
+      "tn": 3053,
+      "fp": 17,
+      "fn": 31,
+      "tp": 113
+    },
+    "ci95": {
+      "precision": [
+        0.808,
+        0.9292
+      ],
+      "recall": [
+        0.7105,
+        0.8494
+      ],
+      "f1": [
+        0.772,
+        0.8741
+      ]
+    }
+  },
+  "data_source": "real",
+  "best_params": null,
+  "n_rows": 16066,
+  "fraud_rate": 0.044690651064359516,
+  "n_train": 12852,
+  "n_test": 3214,
+  "trained_at": "2026-12-01T03:01:00+00:00",
+  "sklearn_version": "1.9.1",
+  "python_version": "3.11.9",
+  "feature_version": "4",
+  "grouped_holdout": {
+    "threshold": 0.4922,
+    "accuracy": 0.9776,
+    "precision": 0.883,
+    "recall": 0.5764,
+    "f1": 0.6975,
+    "roc_auc": 0.9709,
+    "pr_auc": 0.8151,
+    "confusion_matrix": {
+      "tn": 3059,
+      "fp": 11,
+      "fn": 61,
+      "tp": 83
+    },
+    "ci95": {
+      "precision": [
+        0.8108,
+        0.9444
+      ],
+      "recall": [
+        0.4965,
+        0.6558
+      ],
+      "f1": [
+        0.6255,
+        0.7619
+      ]
+    },
+    "n_test": 3214,
+    "n_test_fraud": 144
+  },
+  "cv_comparison": [
+    {
+      "model": "Logistic Regression",
+      "f1": 0.7891,
+      "precision": 0.7256,
+      "recall": 0.8659,
+      "roc_auc": 0.9898
+    },
+    {
+      "model": "Naive Bayes",
+      "f1": 0.7353,
+      "precision": 0.82,
+      "recall": 0.6673,
+      "roc_auc": 0.9779
+    },
+    {
+      "model": "Linear SVM (calibrated)",
+      "f1": 0.808,
+      "precision": 0.8898,
+      "recall": 0.7404,
+      "roc_auc": 0.9898
+    }
+  ]
+}
