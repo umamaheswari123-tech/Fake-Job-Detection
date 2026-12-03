@@ -13,9 +13,9 @@ import sklearn
 from scipy.sparse import csr_matrix
 
 from . import config
+from .analysis import analyse
 from .explain import linear_weights
 from .features import build_frame, combine_text
-from .rules import SEVERITY_WEIGHT, advice, analyse_contacts, find_red_flags, rule_score
 
 log = logging.getLogger(__name__)
 
@@ -75,13 +75,24 @@ class FakeJobDetector:
                 break
         return out
 
-    def _risk(self, p: float, flags: list[dict]) -> str:
-        severity = sum(SEVERITY_WEIGHT[f["severity"]] for f in flags)
-        if p >= max(self.threshold, 0.75):
-            return "High"
-        if p >= self.threshold or p >= 0.35 or severity >= 5:
-            return "Medium"
-        return "Low"
+    def _word_contributions(self, row, k: int = 8) -> dict:
+        """Words pushing this posting towards 'fake' and towards 'legitimate' (model weights x TF-IDF)."""
+        if self._weights is None:
+            return {"fake": [], "legit": []}
+        row = csr_matrix(row)
+        idx, vals = row.indices, row.data
+        contrib = vals * self._weights[idx]
+        order = np.argsort(contrib)
+        fake, legit = [], []
+        for i in order[::-1]:
+            name = self._names[idx[i]]
+            if contrib[i] > 0 and name.startswith("text__") and len(fake) < k:
+                fake.append({"word": name[len("text__"):], "impact": round(float(contrib[i]), 4)})
+        for i in order:
+            name = self._names[idx[i]]
+            if contrib[i] < 0 and name.startswith("text__") and len(legit) < k:
+                legit.append({"word": name[len("text__"):], "impact": round(float(contrib[i]), 4)})
+        return {"fake": fake, "legit": legit}
 
     @staticmethod
     def _warnings(raw: str) -> list[str]:
@@ -93,38 +104,53 @@ class FakeJobDetector:
             out.append("The text does not look English; the model was trained on English postings, so results may be unreliable.")
         return out
 
-    def predict_many(self, jobs: list[dict]) -> list[dict]:
+    def predict_many(self, jobs: list[dict], detail: bool = False) -> list[dict]:
         results: list[dict] = []
         for start in range(0, len(jobs), config.BATCH_CHUNK):  # chunked: keeps memory flat for big uploads
-            results.extend(self._predict_chunk(jobs[start:start + config.BATCH_CHUNK]))
+            results.extend(self._predict_chunk(jobs[start:start + config.BATCH_CHUNK], detail))
         return results
 
-    def _predict_chunk(self, jobs: list[dict]) -> list[dict]:
+    @staticmethod
+    def _compact(a: dict) -> dict:
+        """Smaller analysis for batch results (no echoed text / spans / long lists)."""
+        keep = ("verdict", "verdict_label", "headline", "scam_risk", "completeness", "company_check", "scam_types", "next_steps")
+        out = {k: a[k] for k in keep}
+        out["scam_risk"] = {"score": a["scam_risk"]["score"], "percent": a["scam_risk"]["percent"]}
+        out["completeness"] = {"percent": a["completeness"]["percent"], "missing": a["completeness"]["missing"]}
+        out["company_check"] = {"status": a["company_check"]["status"]}
+        return out
+
+    def _predict_chunk(self, jobs: list[dict], detail: bool = False) -> list[dict]:
         df = pd.DataFrame(jobs)
         frame = build_frame(df)
         X = self.pipeline.named_steps["features"].transform(frame)  # transform once, reuse for proba + explanation
         proba = self.pipeline.named_steps["clf"].predict_proba(X)[:, 1]
         results = []
         for i, job in enumerate(df.to_dict("records")):
-            raw = combine_text(job)
-            flags = find_red_flags(raw, has_company_profile=bool(frame.at[i, "has_company_profile"]),
-                                   has_logo=bool(frame.at[i, "has_company_logo"]))
+            raw = combine_text(job)[:config.MAX_TEXT_CHARS]
             p = float(proba[i])
+            words = self._word_contributions(X[i]) if detail else {"fake": self._top_words(X[i]), "legit": []}
+            a = analyse(job, raw, p, self.threshold, words, self._warnings(raw))
             results.append({
-                "label": "Fraudulent" if p >= self.threshold else "Legitimate",
-                "fraud_probability": round(p, 4),
-                "risk_level": self._risk(p, flags),
-                "rule_score": round(rule_score(flags), 3),
-                "red_flags": flags,
-                "top_words": self._top_words(X[i]),
-                "contacts": analyse_contacts(raw),
-                "advice": advice(flags),
-                "warnings": self._warnings(raw),
+                "label": a["legacy_label"],
+                "verdict": a["verdict"],
+                "risk_level": a["risk_level"],
+                "fraud_probability": round(p, 4),      # kept for API compatibility: it is the MODEL SCORE, not a verified probability
+                "model_score": round(p, 4),
+                "scam_risk": a["scam_risk"]["score"],  # evidence-based risk (0..1)
+                "rule_score": a["scam_risk"]["score"],  # legacy alias of scam_risk
+                "info_completeness": a["completeness"]["percent"],
+                "red_flags": [{k: f[k] for k in ("code", "label", "severity", "evidence", "category")} for f in a["findings"]],
+                "top_words": words["fake"][:6],
+                "contacts": a["contacts"],
+                "advice": a["next_steps"],
+                "warnings": a["warnings"],
+                "analysis": a if detail else self._compact(a),
             })
         return results
 
     def predict_one(self, job: dict) -> dict:
-        return self.predict_many([job])[0]
+        return self.predict_many([job], detail=True)[0]
 
 
 def main(argv=None) -> None:

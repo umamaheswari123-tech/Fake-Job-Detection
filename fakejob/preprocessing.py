@@ -8,7 +8,7 @@ from functools import lru_cache
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
 from .config import MAX_TEXT_CHARS
-from .rules import EMAIL_RE, PHONE_RE, URL_RE
+from .contacts import EMAIL_RE, PHONE_RE, URL_RE
 
 _HTML_TAG = re.compile(r"<[^>]{0,500}>")
 # EMSCAD redacts contacts as #URL_<hex>#, #EMAIL_<hex>#, #PHONE_<hex>#; map them to the same tokens real

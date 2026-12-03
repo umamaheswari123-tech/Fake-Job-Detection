@@ -5,6 +5,9 @@ Run:  python -m fakejob api            (waitress server, works on Windows)
 from __future__ import annotations
 
 import hmac
+import threading
+import time
+from collections import deque
 import logging
 
 from flask import Flask, jsonify, request
@@ -14,7 +17,7 @@ from . import __version__, config, db
 from .predict import FakeJobDetector, ModelLoadError
 
 log = logging.getLogger(__name__)
-_TEXT_KEYS = config.TEXT_FIELDS + ["salary_range"]
+_TEXT_KEYS = config.TEXT_FIELDS + ["salary_range", "company_name"]
 _JOB_FIELDS = _TEXT_KEYS + ["telecommuting", "has_company_logo", "has_questions"]
 
 
@@ -45,16 +48,42 @@ def validate_job(payload) -> dict:
     return job
 
 
-def create_app(detector: FakeJobDetector | None = None, db_path=None, api_key: str | None = None) -> Flask:
+def create_app(detector: FakeJobDetector | None = None, db_path=None, api_key: str | None = None,
+               rate_limit: int | None = None) -> Flask:
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = config.MAX_REQUEST_BYTES
     state = {"detector": detector}
     key = config.API_KEY if api_key is None else api_key
+    limit = config.RATE_LIMIT_PER_MIN if rate_limit is None else rate_limit
+    hits: dict[str, deque] = {}
+    hits_lock = threading.Lock()
 
     def get_detector() -> FakeJobDetector:
         if state["detector"] is None:
             state["detector"] = FakeJobDetector()
         return state["detector"]
+
+    @app.before_request
+    def _rate_limit():
+        """Sliding-window limit per client IP (in memory). Protects the API from accidental or abusive floods."""
+        if limit <= 0 or request.endpoint in ("index", "health"):
+            return None
+        now, ip = time.monotonic(), request.remote_addr or "unknown"
+        with hits_lock:
+            window = hits.setdefault(ip, deque())
+            while window and now - window[0] > 60:
+                window.popleft()
+            if len(window) >= limit:
+                wait = max(1, int(60 - (now - window[0])))
+                resp = jsonify(error=f"Too many requests. Try again in {wait} seconds.")
+                resp.status_code = 429
+                resp.headers["Retry-After"] = str(wait)
+                return resp
+            window.append(now)
+            if len(hits) > 5000:  # bounded memory: forget idle clients
+                for stale in [k for k, w in hits.items() if not w or now - w[-1] > 60]:
+                    hits.pop(stale, None)
+        return None
 
     @app.before_request
     def _auth():
@@ -87,7 +116,7 @@ def create_app(detector: FakeJobDetector | None = None, db_path=None, api_key: s
 
     @app.get("/")
     def index():
-        return jsonify(name="Fake Job Posting Detection API", version=__version__, endpoints=[
+        return jsonify(name=config.PROJECT_NAME, type="REST API", version=__version__, endpoints=[
             "GET /health", "GET /model/info", "POST /predict", "POST /predict/batch",
             "POST /feedback", "GET /history?limit=50", "GET /stats"])
 
@@ -117,7 +146,7 @@ def create_app(detector: FakeJobDetector | None = None, db_path=None, api_key: s
             raise ValidationError(f"At most {config.MAX_BATCH} jobs per request.")
         jobs = [validate_job(j) for j in body["jobs"]]
         results = get_detector().predict_many(jobs)
-        for job, res in zip(jobs, results):
+        for job, res in zip(jobs, results, strict=True):
             res["id"] = db.log_prediction(job, res, db_path)
         return jsonify(count=len(results), results=results)
 

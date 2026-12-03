@@ -10,7 +10,8 @@ import pytest
 
 from fakejob.data import read_csv_safe
 from fakejob.preprocessing import clean_text
-from fakejob.rules import analyse_contacts, find_red_flags
+from fakejob.contacts import analyse_contacts
+from fakejob.patterns import detect
 from fakejob.train import bootstrap_ci
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,7 +34,7 @@ def test_no_regex_blowup(name):
     text = ADVERSARIAL[name]
     start = time.time()
     clean_text(text)
-    find_red_flags(text)
+    detect(text)
     analyse_contacts(text)
     assert time.time() - start < 2.0, f"{name} took too long"
 

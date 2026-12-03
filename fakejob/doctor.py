@@ -32,12 +32,14 @@ def run_checks() -> list[tuple[str, str]]:
         res.append((OK, f"Python {v.major}.{v.minor}.{v.micro}"))
 
     for pkg, required in [("pandas", True), ("numpy", True), ("sklearn", True), ("nltk", True), ("joblib", True),
-                          ("matplotlib", True), ("flask", True), ("streamlit", True), ("waitress", False)]:
+                          ("matplotlib", True), ("flask", True), ("streamlit", True), ("waitress", False),
+                          ("pypdf", False), ("docx", False)]:
         try:
             mod = importlib.import_module(pkg)
             res.append((OK, f"{pkg} {getattr(mod, '__version__', '')}".strip()))
         except Exception as exc:
-            res.append((FAIL if required else WARN, f"{pkg} not importable ({type(exc).__name__}). Run: pip install -r requirements.txt"))
+            res.append((FAIL if required else WARN, f"{pkg} not importable ({type(exc).__name__}). "
+                        + ("Run: pip install -r requirements.txt" if required else "Optional (PDF/DOCX upload needs pypdf and python-docx): pip install -r requirements.txt")))
 
     try:
         from nltk.corpus import stopwords, wordnet

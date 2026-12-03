@@ -11,7 +11,7 @@ import json
 import os
 import platform
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import joblib
@@ -257,7 +257,7 @@ def _error_analysis(df_test: pd.DataFrame, y_test, proba, threshold, out_dir: Pa
 def _write_report(out_dir: Path, summary: dict) -> None:
     m = summary["metrics"]
     cm = m["confusion_matrix"]
-    lines = [f"# Training report", "",
+    lines = ["# Training report", "",
              f"- Trained at: {summary['trained_at']}",
              f"- Data source: **{summary['data_source']}** ({summary['n_rows']} rows, fraud rate {summary['fraud_rate']:.2%})",
              f"- Train / test rows: {summary['n_train']} / {summary['n_test']}",
@@ -381,7 +381,7 @@ def run(data=None, synthetic: bool = False, n_synthetic: int = 4000, models=("lr
         "pipeline": pipe, "threshold": threshold, "model_name": best_name, "metrics": metrics,
         "data_source": source, "best_params": best_params, "n_rows": int(len(df)),
         "fraud_rate": float(y.mean()), "n_train": int(len(idx_tr)), "n_test": int(len(idx_te)),
-        "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "trained_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "sklearn_version": sklearn.__version__, "python_version": platform.python_version(),
         "feature_version": FEATURE_VERSION, "grouped_holdout": grouped,
     }

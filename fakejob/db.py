@@ -1,26 +1,25 @@
 """SQLite prediction history + user feedback. One short-lived connection per call (thread-safe, no locks left open)."""
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from . import config
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def _conn(db_path=None):
     db_path = db_path or config.DB_PATH
     conn = sqlite3.connect(db_path, timeout=10)
     conn.row_factory = sqlite3.Row
-    try:
+    with contextlib.suppress(sqlite3.DatabaseError):
         conn.execute("PRAGMA journal_mode=WAL")
-    except sqlite3.DatabaseError:
-        pass
     conn.execute("""CREATE TABLE IF NOT EXISTS predictions (
         id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, title TEXT, snippet TEXT,
         label TEXT NOT NULL, fraud_probability REAL NOT NULL, risk_level TEXT NOT NULL, flags_json TEXT)""")
@@ -56,6 +55,19 @@ def get_history(limit: int = 50, db_path=None) -> list[dict]:
         rows = conn.execute(
             "SELECT p.*, (SELECT correct FROM feedback f WHERE f.prediction_id=p.id ORDER BY f.id DESC LIMIT 1) AS user_feedback"
             " FROM predictions p ORDER BY p.id DESC LIMIT ?", (int(limit),)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_history_by_ids(ids, limit: int = 200, db_path=None) -> list[dict]:
+    """History restricted to the given prediction ids (used so that a visitor only ever sees their own checks)."""
+    clean = [int(i) for i in list(ids)[-limit:] if isinstance(i, int) and not isinstance(i, bool)]
+    if not clean:
+        return []
+    marks = ",".join("?" * len(clean))
+    with closing(_conn(db_path)) as conn:
+        rows = conn.execute(
+            "SELECT p.*, (SELECT correct FROM feedback f WHERE f.prediction_id=p.id ORDER BY f.id DESC LIMIT 1) AS user_feedback"
+            f" FROM predictions p WHERE p.id IN ({marks}) ORDER BY p.id DESC", clean).fetchall()  # placeholders only; ids are ints
     return [dict(r) for r in rows]
 
 

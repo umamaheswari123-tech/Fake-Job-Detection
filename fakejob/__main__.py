@@ -1,4 +1,4 @@
-"""Command line entry point:  python -m fakejob <doctor|train|predict|api|app>
+"""Command line entry point:  python -m fakejob <doctor|train|evaluate|predict|api|app>
 
 Heavy libraries are imported only by the command that needs them, so `doctor` still works
 (and explains the fix) even when the environment is broken.
@@ -6,6 +6,7 @@ Heavy libraries are imported only by the command that needs them, so `doctor` st
 from __future__ import annotations
 
 import argparse
+import contextlib
 import subprocess
 import sys
 from pathlib import Path
@@ -15,10 +16,8 @@ INSTALL_HINT = "A required package is missing or broken ({err}).\nRun:  pip inst
 
 def _utf8_console() -> None:
     for stream in (sys.stdout, sys.stderr):
-        try:
+        with contextlib.suppress(Exception):
             stream.reconfigure(encoding="utf-8", errors="replace")
-        except Exception:
-            pass
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -35,6 +34,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_train.add_argument("--tune", action="store_true", help="small grid search on the selected model")
     p_train.add_argument("--no-cache", action="store_true", help="do not cache processed features")
     p_train.add_argument("--out-dir", default=None)
+
+    p_eval = sub.add_parser("evaluate", help="how the final verdicts behave on the real held-out test postings")
+    p_eval.add_argument("--data", default=None, help="path to fake_job_postings.csv")
 
     p_pred = sub.add_parser("predict", help="score one job posting")
     p_pred.add_argument("--title", default="")
@@ -65,6 +67,9 @@ def main(argv=None) -> int:
             from . import config, train
             args.out_dir = args.out_dir or str(config.MODEL_DIR)
             train.run_from_args(args)
+        elif args.cmd == "evaluate":
+            from . import evaluate
+            print(evaluate.run(args.data))
         elif args.cmd == "predict":
             from . import predict
             predict.run(args)

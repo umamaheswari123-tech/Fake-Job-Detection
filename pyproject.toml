@@ -1,0 +1,8 @@
+# Tooling configuration only (the project is run with `python -m fakejob`, not installed as a package).
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "SIM"]
+ignore = ["E501"]

@@ -1,6 +1,6 @@
-# Build:  docker build -t fake-job-detector .
+# Build:  docker build -t job-offer-scam-checker .
 # Train first on your machine (python -m fakejob train ...) so models/model.joblib exists, then:
-#   docker run -p 8000:8000 -v "%cd%/models:/app/models" fake-job-detector
+#   docker run -p 8000:8000 -v "%cd%/models:/app/models" job-offer-scam-checker
 FROM python:3.11-slim
 WORKDIR /app
 COPY requirements.txt .
